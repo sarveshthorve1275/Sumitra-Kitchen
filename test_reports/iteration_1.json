@@ -1,0 +1,77 @@
+{
+  "summary": "Public API and customer UI tested through the preview URL. Final pytest: 9 passed, 6 skipped. Confirmed checkout and tracking crashes on API validation errors, uncapped cart quantities, and retained route scroll. Authenticated admin/member testing blocked because CLERK_SECRET_KEY is absent from readable backend process environments; no secrets were printed or extracted from env files for authentication. No application fixes made. No mocked integrations.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "CheckoutPage",
+        "issue": "HIGH: Checkout unmounts and displays a React runtime error when API returns Pydantic detail objects. Reproduced with quantity 21: POST /api/orders returns expected 422, toast.error receives detail array directly, React rejects objects as children. Render normalized string messages instead.",
+        "selector": "[data-testid=place-order-button]",
+        "priority": "HIGH"
+      },
+      {
+        "component": "TrackOrderPage",
+        "issue": "Order number X with valid mobile submits successfully from the form, GET /api/orders/status returns 422, setError stores detail array and rendering it crashes the entire app. Track form count becomes zero. Normalize errors and align client minlength with API minimum 8.",
+        "selector": "[data-testid=track-order-number-input]",
+        "priority": "HIGH"
+      },
+      {
+        "component": "CartContext / CartPage",
+        "issue": "Cart add/increase has no upper bound while API quantity maximum is 20. Twenty increase clicks after adding produce quantity 21 and an impossible-to-submit cart. Enforce the same maximum in add/update and disable increment at the limit.",
+        "selector": "[data-testid^=increase-]",
+        "priority": "MEDIUM"
+      },
+      {
+        "component": "AppRoutes",
+        "issue": "Navigation preserves prior scroll. Adding the bottom menu item and opening Cart leaves scrollY=123 rather than 0; heading begins behind sticky header and introductory content is skipped. Add route-aware scroll restoration, preserving intended hash navigation.",
+        "selector": "[data-testid=header-cart-link]",
+        "priority": "LOW"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Menu",
+        "issues": ["Seed images are cycled across unrelated dishes: Bharli Vangi displays bread, beverages reuse food photographs. Use dish-appropriate images. All 12 images loaded successfully after scrolling; initial unloaded lazy images are NOT broken images."]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_kitchen.py",
+    "/app/tests/public_ui_regression.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Fix raw validation-error rendering in checkout and tracking; rerun both boundary regressions.",
+    "Cap cart quantities at API maximum 20.",
+    "Make Clerk development secret available through the approved test process environment, then rerun six skipped signed-in API tests and ticket-based admin UI tests. Do not rewrite Clerk authentication.",
+    "Review current_member environment scoping and unknown-role normalization before claiming secure preview/live isolation.",
+    "Restore route scroll position to top and replace inappropriate dish photos."
+  ],
+  "critical_code_review_comments": [
+    "HIGH, static review only: server.py current_member finds users by user_id without env filtering; require_admin trusts the returned role. An env=other admin document for a valid Clerk identity can authorize protected routes although Users UI excludes that environment. Apply the same environment boundary during authentication and authorization, not just users listing/role updates.",
+    "Static review only: unknown stored roles are returned unchanged by /me and /users rather than normalized to member; role picker can have an unsupported value.",
+    "Static review only: MenuManager remove/toggle and AccessManager load lack error handling; admin failures can silently fail or leave empty content. AdminPage non-403 load errors leave an indefinite loading screen.",
+    "Static review only: homepage advertises 10% off orders above 499, but create_order calculates the undiscounted sum. Remove unsupported promotion or explicitly implement agreed pricing; discount behavior was not tested.",
+    "Tested public interactive elements have data-testid coverage. Clerk-managed UserButton/sign-in internals were not tested."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_kitchen.py",
+    "/app/tests/public_ui_regression.py",
+    "/app/test_reports/iteration_1.json",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "success_rate": {
+    "backend": "100% executed (9 passed, 6 skipped; includes exact-ID cleanup check)",
+    "frontend": "Not fully scored: core public ordering passed; 4 UI defects found; signed-in admin untested"
+  },
+  "test_credentials": "Existing /app/memory/test_credentials.md contains no credentials. No Clerk test users or sessions created because CLERK_SECRET_KEY was unavailable from the backend process environment. Clerk config endpoint is enabled; this is a test provisioning limitation, not proven application authentication failure.",
+  "seed_data_creation": "Created only TEST_ customer orders and a temporary TEST_unavailable menu document. All removed by exact returned/generated IDs. Browser order b70c0712-f465-43cc-8227-663d4d3c9fe5 verified then removed. Temporary env=other user document removed in finally. No seeded/user records modified; no reset/seed scripts executed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use frontend/.env public URL. Run pytest /app/backend/tests/test_kitchen.py -n 0 -v --junitxml=/app/test_reports/pytest/pytest_results.xml. Early runs had fixture setup errors; final run fixed graceful skipping and passed all executable tests. Passed: 12 dishes; anonymous 401 across ten protected API operations; invalid bearer 401; forged prices ignored; COD order persistence and unique number; quantity/payment/mobile validation; unavailable/invalid dish rejection; wrong-mobile 404. UI passed filters/search/no-match, add/increase/decrease/remove/empty cart, refresh persistence, required/mobile validation, successful COD confirmation, tracking and persistence, anonymous admin redirect. 390px home/menu/cart/checkout/track had no horizontal overflow; mobile navigation worked. Failed validation cases intentionally create no orders. Signed-in admin/member, menu CRUD, dashboard database comparison, status updates and access management remain unverified. Auth fixture can provision users only when approved process key is available; keeps test users and records identifiers as instructed. Browser boundary regression file requires an async runner with page and env-sourced base_url.",
+  "rca of the issue": "Both crashes share raw Pydantic detail arrays being rendered as React children: checkout forwards detail to sonner; tracking puts detail into JSX. Quantity overrun exposes checkout bug because CartContext lacks API-compatible caps. Short tracking input exposes tracking bug because the client only marks order number required, not minlength. Backend logs showed no 500 or exception for these cases; 422 responses are expected. Scroll issue comes from missing route scroll restoration. Auth test blocking stems from no CLERK_SECRET_KEY in readable /proc process environments; did not read secret from backend .env or bypass authorization."
+}
